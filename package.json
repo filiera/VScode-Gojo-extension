@@ -1,0 +1,103 @@
+{
+  "name": "vscode-gojo-companion",
+  "displayName": "Gojo Satoru Companion",
+  "description": "Your very own walking, floating Gojo Satoru companion in VS Code's Secondary Side Bar.",
+  "version": "0.1.0",
+  "publisher": "local-dev",
+  "engines": {
+    "vscode": "^1.106.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:gojoCompanion.view",
+    "onCommand:gojoCompanion.focus",
+    "onCommand:gojoCompanion.saySomething",
+    "onCommand:gojoCompanion.summonToSelection"
+  ],
+  "main": "./out/extension.js",
+  "contributes": {
+    "viewsContainers": {
+      "secondarySideBar": [
+        {
+          "id": "gojoCompanionContainer",
+          "title": "Gojo Companion",
+          "icon": "media/gojo-icon.svg"
+        }
+      ]
+    },
+    "views": {
+      "gojoCompanionContainer": [
+        {
+          "id": "gojoCompanion.view",
+          "name": "Gojo Satoru",
+          "type": "webview"
+        }
+      ]
+    },
+    "commands": [
+      {
+        "command": "gojoCompanion.focus",
+        "title": "Gojo: Open Companion"
+      },
+      {
+        "command": "gojoCompanion.saySomething",
+        "title": "Gojo: Say Something Random"
+      },
+      {
+        "command": "gojoCompanion.summonToSelection",
+        "title": "Gojo: Float to Highlighted Line"
+      }
+    ],
+    "configuration": {
+      "title": "Gojo Satoru Companion",
+      "properties": {
+        "gojoCompanion.selectionReactionChance": {
+          "type": "number",
+          "default": 0.45,
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Probability (0 to 1) that Gojo floats over to react when you highlight code."
+        },
+        "gojoCompanion.selectionCooldownSeconds": {
+          "type": "number",
+          "default": 8,
+          "minimum": 1,
+          "maximum": 120,
+          "description": "Minimum seconds between automatic reactions to highlighted code."
+        },
+        "gojoCompanion.idleChatterIntervalSeconds": {
+          "type": "number",
+          "default": 22,
+          "minimum": 5,
+          "maximum": 300,
+          "description": "Approximate interval in seconds between random idle quips."
+        },
+        "gojoCompanion.enableBlueAura": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show an occasional blue Limitless aura effect while Gojo is floating."
+        },
+        "gojoCompanion.spriteScale": {
+          "type": "number",
+          "default": 0.72,
+          "minimum": 0.4,
+          "maximum": 1.5,
+          "description": "Display scale for Gojo's sprite inside the Secondary Side Bar."
+        }
+      }
+    }
+  },
+  "scripts": {
+    "vscode:prepublish": "npm run compile",
+    "compile": "tsc -p ./ && tsc -p ./tsconfig.webview.json",
+    "watch": "tsc -watch -p ./",
+    "extract-sprites": "python3 scripts/extract_sprites.py"
+  },
+  "devDependencies": {
+    "@types/node": "^20.19.43",
+    "@types/vscode": "^1.106.0",
+    "typescript": "^5.4.5"
+  }
+}

@@ -1,0 +1,9 @@
+.vscode/**
+.vscode-test/**
+src/**
+scripts/**
+Gojo_Sprite.png
+tsconfig.json
+tsconfig.webview.json
+**/*.map
+**/*.ts

@@ -264,6 +264,9 @@ def extract_cell(w, h, bpp, img, x0, y0, x1, y1):
             if touches_bg and 100 <= lum <= 215 and r < 210 and b < 224 and b >= r + 8 and not (r - b >= 14):
                 # Strip blue-ish grid anti-alias halo pixel on outer edge (never white hair)
                 continue
+            if ly >= bot_y - 2 and lum >= 120:
+                # Gojo's boots are dark black; strip any bright grid-line residue directly under boots
+                continue
             p = idx * 4
             rgba[p] = r
             rgba[p + 1] = g
@@ -395,20 +398,13 @@ def main():
             "idleSide": {"frames": [[0, 4], [0, 5], [0, 6], [0, 7]], "fps": 4},
             "walk": {
                 "frames": [
-                    [1, 4], [1, 5], [1, 6], [1, 7],
-                    [2, 4], [2, 5], [2, 6], [2, 7]
+                    [1, 5], [1, 4], [2, 5],
+                    [2, 2], [1, 6], [1, 7]
                 ],
-                "fps": 9,
-            },
-            "walkAlt": {
-                "frames": [
-                    [1, 0], [1, 1], [1, 2], [1, 3],
-                    [2, 0], [2, 1], [2, 2], [2, 3]
-                ],
-                "fps": 9,
+                "fps": 8,
             },
             "float": {
-                "frames": [[3, 2], [3, 3], [3, 4], [3, 5]],
+                "frames": [[3, 2], [3, 3], [3, 4], [3, 5], [3, 4], [3, 3]],
                 "fps": 4,
             },
             "jumpStart": {"frames": [[3, 0], [3, 1]], "fps": 6},
