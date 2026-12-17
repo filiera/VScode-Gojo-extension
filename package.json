@@ -48,6 +48,10 @@
       {
         "command": "gojoCompanion.summonToSelection",
         "title": "Gojo: Float to Highlighted Line"
+      },
+      {
+        "command": "gojoCompanion.toggleDebug",
+        "title": "Gojo: Toggle Debug Overlay"
       }
     ],
     "configuration": {
@@ -85,6 +89,11 @@
           "minimum": 0.4,
           "maximum": 1.5,
           "description": "Display scale for Gojo's sprite inside the Secondary Side Bar."
+        },
+        "gojoCompanion.debugOverlay": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show Gojo's current movement phase and color-coded target height guides for testing."
         }
       }
     }

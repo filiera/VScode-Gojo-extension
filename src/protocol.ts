@@ -16,6 +16,7 @@ export interface WebviewConfig {
   idleChatterIntervalSeconds: number;
   enableBlueAura: boolean;
   spriteScale: number;
+  debugOverlay: boolean;
 }
 
 export type HostToWebviewMessage =
@@ -46,6 +47,17 @@ export type HostToWebviewMessage =
       lineNumber: number;
       speech?: string;
       auraBurst?: boolean;
+    }
+  | {
+      type: 'debugSelection';
+      lineNumber: number;
+      endLineNumber: number;
+      isEmpty: boolean;
+      charCount: number;
+      visibleTopLine: number;
+      visibleBottomLine: number;
+      normalizedY: number;
+      status: string;
     };
 
 export type WebviewToHostMessage =

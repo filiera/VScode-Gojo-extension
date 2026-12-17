@@ -56,6 +56,12 @@ export class GojoViewProvider implements vscode.WebviewViewProvider {
     });
   }
 
+  public pushDebugSelection(
+    payload: Extract<HostToWebviewMessage, { type: 'debugSelection' }>
+  ): void {
+    this.postMessage(payload);
+  }
+
   public async sayDialogue(context: DialogueContext): Promise<void> {
     if (!this.view || !this.isWebviewReady) {
       return;
@@ -149,6 +155,7 @@ export class GojoViewProvider implements vscode.WebviewViewProvider {
       idleChatterIntervalSeconds: cfg.get<number>('idleChatterIntervalSeconds', 22),
       enableBlueAura: cfg.get<boolean>('enableBlueAura', true),
       spriteScale: cfg.get<number>('spriteScale', 0.72),
+      debugOverlay: cfg.get<boolean>('debugOverlay', true),
     };
   }
 
@@ -261,6 +268,27 @@ export class GojoViewProvider implements vscode.WebviewViewProvider {
     #lineTag.visible {
       opacity: 1;
     }
+    #debugHud {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: rgba(15, 23, 42, 0.78);
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      border-left: 3px solid var(--phase-color, #94a3b8);
+      color: #e2e8f0;
+      font-family: var(--vscode-editor-font-family, monospace);
+      font-size: 10px;
+      line-height: 1.4;
+      pointer-events: none;
+      white-space: pre;
+      z-index: 20;
+      display: none;
+    }
+    #debugHud.visible {
+      display: block;
+    }
   </style>
 </head>
 <body>
@@ -268,6 +296,7 @@ export class GojoViewProvider implements vscode.WebviewViewProvider {
     <canvas id="gojoCanvas"></canvas>
     <div id="speechBubble" class="tail-bottom"></div>
     <div id="lineTag"></div>
+    <div id="debugHud"></div>
   </div>
   <script nonce="${nonce}" src="${scriptUri}"></script>
 </body>

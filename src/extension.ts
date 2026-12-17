@@ -32,6 +32,11 @@ export function activate(context: vscode.ExtensionContext): void {
       }
       const { normalizedY, lineNumber, dialogueContext } = buildSelectionPayload(editor);
       await viewProvider.floatToLineAndReact(normalizedY, lineNumber, dialogueContext);
+    }),
+    vscode.commands.registerCommand('gojoCompanion.toggleDebug', async () => {
+      const cfg = vscode.workspace.getConfiguration('gojoCompanion');
+      const current = cfg.get<boolean>('debugOverlay', true);
+      await cfg.update('debugOverlay', !current, vscode.ConfigurationTarget.Global);
     })
   );
 
@@ -48,6 +53,23 @@ export function activate(context: vscode.ExtensionContext): void {
   let selectionDebounce: ReturnType<typeof setTimeout> | undefined;
   let lastReactionTime = 0;
 
+  const sendSelectionDebug = (editor: vscode.TextEditor, status: string): void => {
+    const info = buildSelectionPayload(editor);
+    const sel = editor.selection;
+    const text = editor.document.getText(sel).trim();
+    viewProvider.pushDebugSelection({
+      type: 'debugSelection',
+      lineNumber: info.lineNumber,
+      endLineNumber: sel.end.line + 1,
+      isEmpty: sel.isEmpty,
+      charCount: text.length,
+      visibleTopLine: info.visibleTopLine,
+      visibleBottomLine: info.visibleBottomLine,
+      normalizedY: info.normalizedY,
+      status,
+    });
+  };
+
   context.subscriptions.push(
     vscode.window.onDidChangeTextEditorSelection((event) => {
       const editor = event.textEditor;
@@ -55,8 +77,11 @@ export function activate(context: vscode.ExtensionContext): void {
 
       // Only react when the user actually highlights something (not plain cursor movement)
       if (!selection || selection.isEmpty) {
+        sendSelectionDebug(editor, 'skip: cursor only (select text)');
         return;
       }
+
+      sendSelectionDebug(editor, 'debouncing (450ms)...');
 
       if (selectionDebounce) {
         clearTimeout(selectionDebounce);
@@ -65,15 +90,18 @@ export function activate(context: vscode.ExtensionContext): void {
       selectionDebounce = setTimeout(() => {
         const activeEditor = vscode.window.activeTextEditor;
         if (!activeEditor || activeEditor !== editor) {
+          sendSelectionDebug(editor, 'skip: editor lost focus');
           return;
         }
         const currentSelection = activeEditor.selection;
         if (currentSelection.isEmpty) {
+          sendSelectionDebug(activeEditor, 'skip: selection cleared');
           return;
         }
 
         const selectedText = activeEditor.document.getText(currentSelection).trim();
         if (selectedText.length < 2) {
+          sendSelectionDebug(activeEditor, 'skip: < 2 chars');
           return;
         }
 
@@ -82,15 +110,26 @@ export function activate(context: vscode.ExtensionContext): void {
         const chance = cfg.get<number>('selectionReactionChance', 0.45);
 
         const now = Date.now();
-        if (now - lastReactionTime < cooldownMs) {
+        const remainingMs = cooldownMs - (now - lastReactionTime);
+        if (remainingMs > 0) {
+          sendSelectionDebug(
+            activeEditor,
+            `skip: cooldown (${(remainingMs / 1000).toFixed(1)}s left)`
+          );
           return;
         }
-        if (Math.random() > chance) {
+        const roll = Math.random();
+        if (roll > chance) {
+          sendSelectionDebug(
+            activeEditor,
+            `skip: rng (${roll.toFixed(2)} > ${chance.toFixed(2)})`
+          );
           return;
         }
 
         lastReactionTime = now;
         const { normalizedY, lineNumber, dialogueContext } = buildSelectionPayload(activeEditor);
+        sendSelectionDebug(activeEditor, `TRIGGERED! (rng ${roll.toFixed(2)} <= ${chance.toFixed(2)})`);
         void viewProvider.floatToLineAndReact(normalizedY, lineNumber, dialogueContext);
       }, 450);
     })
@@ -108,6 +147,8 @@ export function activate(context: vscode.ExtensionContext): void {
 function buildSelectionPayload(editor: vscode.TextEditor): {
   normalizedY: number;
   lineNumber: number;
+  visibleTopLine: number;
+  visibleBottomLine: number;
   dialogueContext: DialogueContext;
 } {
   const selection = editor.selection;
@@ -136,6 +177,8 @@ function buildSelectionPayload(editor: vscode.TextEditor): {
   return {
     normalizedY,
     lineNumber: selection.start.line + 1,
+    visibleTopLine: topLine + 1,
+    visibleBottomLine: bottomLine + 1,
     dialogueContext,
   };
 }

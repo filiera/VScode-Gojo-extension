@@ -22,6 +22,7 @@ interface WebviewConfig {
   idleChatterIntervalSeconds: number;
   enableBlueAura: boolean;
   spriteScale: number;
+  debugOverlay: boolean;
 }
 
 type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
@@ -33,6 +34,15 @@ type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
   const ctx = canvas.getContext('2d')!;
   const speechBubble = document.getElementById('speechBubble') as HTMLDivElement;
   const lineTag = document.getElementById('lineTag') as HTMLDivElement;
+  const debugHud = document.getElementById('debugHud') as HTMLDivElement;
+
+  const PHASE_COLORS: Record<GojoState, string> = {
+    idle: '#94a3b8',
+    walk: '#4ade80',
+    floatWander: '#38bdf8',
+    floatToLine: '#e879f9',
+    descend: '#fbbf24',
+  };
 
   let width = window.innerWidth;
   let height = window.innerHeight;
@@ -44,7 +54,22 @@ type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
     idleChatterIntervalSeconds: 22,
     enableBlueAura: true,
     spriteScale: 0.72,
+    debugOverlay: true,
   };
+
+  // Debug tracking for the exact editor line Y mapped onto this sidebar
+  let debugTargetLineY: number | null = null;
+  let debugTargetLineNum: number | null = null;
+  let debugLastSelection: {
+    lineNumber: number;
+    endLineNumber: number;
+    isEmpty: boolean;
+    charCount: number;
+    visibleTopLine: number;
+    visibleBottomLine: number;
+    normalizedY: number;
+    status: string;
+  } | null = null;
 
   // Offscreen canvas used to build a pixel-accurate tinted silhouette of the current frame
   const silhouetteCanvas = document.createElement('canvas');
@@ -481,6 +506,142 @@ type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
     }
   }
 
+  function drawDebugOverlay(floorY: number): void {
+    if (!config.debugOverlay) {
+      debugHud.classList.remove('visible');
+      return;
+    }
+
+    const phaseColor = PHASE_COLORS[gojo.state];
+    const minFloatY = getMinFloatY();
+
+    if (gojo.state !== 'floatToLine') {
+      debugTargetLineY = null;
+      debugTargetLineNum = null;
+    }
+
+    ctx.save();
+
+    // 1. Subtle ceiling & floor boundary lines
+    ctx.setLineDash([2, 4]);
+    ctx.lineWidth = 1;
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.font = '10px monospace';
+    ctx.fillStyle = 'rgba(148, 163, 184, 0.7)';
+
+    ctx.beginPath();
+    ctx.moveTo(0, minFloatY);
+    ctx.lineTo(width, minFloatY);
+    ctx.moveTo(0, floorY);
+    ctx.lineTo(width, floorY);
+    ctx.stroke();
+
+    ctx.fillText(`ceil y=${Math.round(minFloatY)}`, 6, Math.max(11, minFloatY - 3));
+    ctx.fillText(`floor y=${Math.round(floorY)}`, 6, floorY - 3);
+
+    // 2. Color-coded target height line (Gojo's feet targetY)
+    ctx.setLineDash([6, 4]);
+    ctx.lineWidth = 1.6;
+    ctx.strokeStyle = phaseColor;
+    ctx.beginPath();
+    ctx.moveTo(0, gojo.targetY);
+    ctx.lineTo(width, gojo.targetY);
+    ctx.stroke();
+
+    ctx.fillStyle = phaseColor;
+    ctx.fillText(
+      `target (${gojo.state}) y=${Math.round(gojo.targetY)}`,
+      6,
+      clamp(gojo.targetY - 4, 12, height - 4)
+    );
+
+    // 3. Path line & crosshair at (targetX, targetY)
+    ctx.setLineDash([3, 3]);
+    ctx.globalAlpha = 0.6;
+    ctx.beginPath();
+    ctx.moveTo(gojo.x, gojo.y);
+    ctx.lineTo(gojo.targetX, gojo.targetY);
+    ctx.stroke();
+
+    ctx.globalAlpha = 1;
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(gojo.targetX, gojo.targetY, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 4. Live cursor / selection line marker (always shown in debug so you can see what line VS Code sees)
+    if (debugLastSelection) {
+      const selY = debugLastSelection.normalizedY * height;
+      ctx.setLineDash([2, 3]);
+      ctx.lineWidth = 1.2;
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+      ctx.beginPath();
+      ctx.moveTo(0, selY);
+      ctx.lineTo(width, selY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#fde047';
+      const rangeLabel =
+        debugLastSelection.endLineNumber > debugLastSelection.lineNumber
+          ? `L${debugLastSelection.lineNumber}-${debugLastSelection.endLineNumber}`
+          : `L${debugLastSelection.lineNumber}`;
+      ctx.fillText(
+        `sel ${rangeLabel} (${Math.round(debugLastSelection.normalizedY * 100)}%)`,
+        6,
+        clamp(selY - 3, 12, height - 4)
+      );
+    }
+
+    // 5. Exact highlighted editor line Y Gojo is actively flying to (when in floatToLine)
+    if (debugTargetLineY !== null && debugTargetLineNum !== null) {
+      ctx.setLineDash([4, 3]);
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#f472b6';
+      ctx.beginPath();
+      ctx.moveTo(0, debugTargetLineY);
+      ctx.lineTo(width, debugTargetLineY);
+      ctx.stroke();
+
+      ctx.fillStyle = '#f472b6';
+      ctx.fillText(
+        `gojo->L${debugTargetLineNum} y=${Math.round(debugTargetLineY)}`,
+        6,
+        clamp(debugTargetLineY + 11, 12, height - 4)
+      );
+    }
+
+    ctx.restore();
+
+    // 6. Phase & Selection HUD badge in top-right corner
+    const lines = [
+      `phase: ${gojo.state} (${Math.max(0, gojo.stateTimer).toFixed(1)}s)`,
+      `anim:  ${gojo.animName} (${gojo.facing})`,
+      `pos:   ${Math.round(gojo.x)}, ${Math.round(gojo.y)}`,
+      `tgt:   ${Math.round(gojo.targetX)}, ${Math.round(gojo.targetY)}`,
+    ];
+    if (debugTargetLineY !== null && debugTargetLineNum !== null) {
+      lines.push(`gojo-> L${debugTargetLineNum} (y=${Math.round(debugTargetLineY)})`);
+    }
+    if (debugLastSelection) {
+      const selSpan =
+        debugLastSelection.endLineNumber > debugLastSelection.lineNumber
+          ? `L${debugLastSelection.lineNumber}-${debugLastSelection.endLineNumber}`
+          : `L${debugLastSelection.lineNumber}`;
+      const selKind = debugLastSelection.isEmpty
+        ? 'empty'
+        : `${debugLastSelection.charCount}ch`;
+      lines.push(
+        `sel:   ${selSpan} (${selKind}) vis:${debugLastSelection.visibleTopLine}-${debugLastSelection.visibleBottomLine}`
+      );
+      lines.push(`why:   ${debugLastSelection.status}`);
+    } else {
+      lines.push('sel:   (no editor selection yet)');
+    }
+    debugHud.style.setProperty('--phase-color', phaseColor);
+    debugHud.textContent = lines.join('\n');
+    debugHud.classList.add('visible');
+  }
+
   function render(timeSec: number, dt: number): void {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, width, height);
@@ -499,6 +660,7 @@ type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
 
     // Subtle ground shadow (fades & shrinks as he levitates higher)
     const floorY = getFloorY();
+    drawDebugOverlay(floorY);
     const heightAboveFloor = Math.max(0, floorY - gojo.y);
     updateOutline(dt, heightAboveFloor);
 
@@ -612,12 +774,27 @@ type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
         showThinking(Boolean(msg.active));
         break;
       }
+      case 'debugSelection': {
+        debugLastSelection = {
+          lineNumber: msg.lineNumber,
+          endLineNumber: msg.endLineNumber,
+          isEmpty: msg.isEmpty,
+          charCount: msg.charCount,
+          visibleTopLine: msg.visibleTopLine,
+          visibleBottomLine: msg.visibleBottomLine,
+          normalizedY: msg.normalizedY,
+          status: msg.status,
+        };
+        break;
+      }
       case 'gotoLine': {
         const floorY = getFloorY();
         const minFloatY = getMinFloatY();
         const { h: drawH } = getSpriteDrawSize();
         // Align Gojo's eyes/chest roughly with the highlighted line's vertical position!
         const targetScreenY = msg.normalizedY * height;
+        debugTargetLineY = targetScreenY;
+        debugTargetLineNum = msg.lineNumber;
         gojo.state = 'floatToLine';
         gojo.targetX = getMinX() + 6;
         gojo.targetY = clamp(targetScreenY + drawH * 0.52, minFloatY, floorY - 8);
