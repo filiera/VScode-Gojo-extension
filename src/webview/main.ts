@@ -30,6 +30,7 @@ type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
 (function () {
   const vscode = acquireVsCodeApi();
 
+  const stage = document.getElementById('stage') as HTMLDivElement;
   const canvas = document.getElementById('gojoCanvas') as HTMLCanvasElement;
   const ctx = canvas.getContext('2d')!;
   const speechBubble = document.getElementById('speechBubble') as HTMLDivElement;
@@ -105,9 +106,27 @@ type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
   let nextIdleChatterIn = 14;
   let lineTagTimer: number | undefined;
 
+  function clampBounds(): void {
+    const minX = getMinX();
+    const maxX = getMaxX();
+    const floorY = getFloorY();
+    const minFloatY = getMinFloatY();
+
+    gojo.x = clamp(gojo.x, minX, maxX);
+    gojo.targetX = clamp(gojo.targetX, minX, maxX);
+
+    if (gojo.state === 'idle' || gojo.state === 'walk') {
+      gojo.y = floorY;
+      gojo.targetY = floorY;
+    } else {
+      gojo.y = clamp(gojo.y, minFloatY, floorY);
+      gojo.targetY = clamp(gojo.targetY, minFloatY, floorY);
+    }
+  }
+
   function resize(): void {
-    width = Math.max(80, window.innerWidth);
-    height = Math.max(120, window.innerHeight);
+    width = Math.max(1, stage.clientWidth || window.innerWidth);
+    height = Math.max(1, stage.clientHeight || window.innerHeight);
     dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     canvas.width = Math.floor(width * dpr);
@@ -115,16 +134,7 @@ type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
     canvas.style.width = `${width}px`;
     canvas.style.height = `${height}px`;
 
-    // Keep Gojo inside new bounds
-    const floorY = getFloorY();
-    gojo.x = clamp(gojo.x, getMinX(), getMaxX());
-    if (gojo.state === 'idle' || gojo.state === 'walk') {
-      gojo.y = floorY;
-      gojo.targetY = floorY;
-    } else {
-      gojo.y = clamp(gojo.y, getMinFloatY(), floorY);
-      gojo.targetY = clamp(gojo.targetY, getMinFloatY(), floorY);
-    }
+    clampBounds();
   }
 
   function getSpriteDrawSize(): { w: number; h: number } {
@@ -270,6 +280,7 @@ type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
   }
 
   function updateGojo(dt: number): void {
+    clampBounds();
     const floorY = getFloorY();
     const isFloating =
       gojo.state === 'floatWander' ||
@@ -814,6 +825,9 @@ type GojoState = 'idle' | 'walk' | 'floatWander' | 'floatToLine' | 'descend';
   });
 
   window.addEventListener('resize', resize);
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(() => resize()).observe(stage);
+  }
 
   // Main requestAnimationFrame loop
   let lastTs = performance.now();
