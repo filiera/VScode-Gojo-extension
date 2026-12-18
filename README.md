@@ -6,7 +6,7 @@ Your very own walking, floating **Gojo Satoru** companion living in VS Code's **
 
 - **Secondary Side Bar Companion:** Gojo hangs out on the right side of VS Code, walking along the bottom, idling, and occasionally levitating around the sidebar.
 - **Reacts to Highlighted Code:** When you highlight lines in your editor, Gojo occasionally floats up/down to match that line's height on screen, turns to look at your code, and drops a comment.
-- **Limitless Floating & Blue Aura:** Smooth vertical bobbing/wobble while floating plus an occasional glowing blue cursed-energy aura (with rising wisps!).
+- **Limitless Floating & Blue Aura:** Smooth vertical bobbing/wobble while floating plus an  glowing blue cursed-energy aura.
 - **Interactive:** Click Gojo directly for a cheeky reaction, or use Command Palette actions.
 - **LLM-Ready Architecture:** Dialogue is isolated behind a `DialogueProvider` interface (`src/dialogue/types.ts`), with a starter `src/dialogue/llmDialogueProvider.ts` ready for Gemini, OpenAI, Anthropic, or local Ollama later.
 

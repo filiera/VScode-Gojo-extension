@@ -92,7 +92,7 @@
         },
         "gojoCompanion.debugOverlay": {
           "type": "boolean",
-          "default": true,
+          "default": false,
           "description": "Show Gojo's current movement phase and color-coded target height guides for testing."
         }
       }
